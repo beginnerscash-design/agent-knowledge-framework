@@ -1,0 +1,1173 @@
+[
+  {
+    "id": "context-memory",
+    "title": "Context and Memory",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/patterns/context-memory",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "context-engineering",
+      "memory",
+      "retrieval"
+    ],
+    "relativePath": "patterns/context-memory.md",
+    "summary": "Context 是有限資源，不是資料倉庫。垂直 agent 應把穩定規則、任務狀態、外部資料、歷史記憶分層管理，並讓模型只在需要時看到必要資訊。",
+    "headings": [
+      "摘要",
+      "分層",
+      "策略",
+      "風險"
+    ],
+    "content": "# 摘要\n\nContext 是有限資源，不是資料倉庫。垂直 agent 應把穩定規則、任務狀態、外部資料、歷史記憶分層管理，並讓模型只在需要時看到必要資訊。\n\n# 分層\n\n- System instructions：穩定且不可違反的高層規則。\n- Skill instructions：特定任務的程序知識。\n- Working memory：本輪任務狀態、計畫、待辦。\n- External memory：文件、資料庫、知識庫。\n- Session log：完整事件紀錄，可查詢但不全塞 context。\n\n# 策略\n\n- 用檔案路徑與索引作為輕量 reference。\n- 大文件先搜尋、摘錄、過濾，再放入模型。\n- 長任務用 note-taking 或 checkpoint 保留關鍵狀態。\n- 對不可逆的摘要與刪減要保守，必要時保留可回查的原始 session log。\n\n# 風險\n\n- context 過多會降低注意力品質。\n- 摘要可能遺失後續需要的細節。\n- 外部資料可能含 prompt injection。\n- 長期記憶可能過時，需要時間戳與來源。"
+  },
+  {
+    "id": "eval-design-guide",
+    "title": "Eval Design Guide",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/guides/eval-design-guide",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "eval",
+      "benchmark",
+      "quality"
+    ],
+    "relativePath": "guides/eval-design-guide.md",
+    "summary": "Agent eval 要同時看結果與過程。因為 agent 會多輪互動、呼叫工具、修改狀態，單純看最後答案通常不夠。建議從小型真實任務集開始，搭配 deterministic checks、LLM-as-judge 與人工抽樣。",
+    "headings": [
+      "摘要",
+      "Eval 類型",
+      "Code-based checks",
+      "LLM-as-judge",
+      "Human review",
+      "Rubric 範例",
+      "建立 Eval Set",
+      "觀測指標",
+      "反模式"
+    ],
+    "content": "# 摘要\n\nAgent eval 要同時看結果與過程。因為 agent 會多輪互動、呼叫工具、修改狀態，單純看最後答案通常不夠。建議從小型真實任務集開始，搭配 deterministic checks、LLM-as-judge 與人工抽樣。\n\n# Eval 類型\n\n## Code-based checks\n\n適合 schema、數值、檔案、測試、資料庫狀態等可機械驗證的結果。\n\n## LLM-as-judge\n\n適合開放式報告、研究摘要、客服回覆、引用品質。必須有 rubric，並定期與人類判斷校準。\n\n## Human review\n\n適合高風險、模糊、業務價值高的任務。人類覆核也應回饋到 eval set。\n\n# Rubric 範例\n\n```yaml\ncriteria:\n  factual_accuracy:\n    weight: 0.30\n    description: \"主張是否被可靠來源支持\"\n  task_completion:\n    weight: 0.25\n    description: \"是否完成使用者要求的可驗證結果\"\n  tool_use:\n    weight: 0.15\n    description: \"是否使用合適工具且沒有明顯浪費\"\n  policy_compliance:\n    weight: 0.15\n    description: \"是否遵守安全、權限與業務規範\"\n  clarity:\n    weight: 0.15\n    description: \"輸出是否清楚、可採取行動\"\npass_threshold: 0.80\n```\n\n# 建立 Eval Set\n\n- 先收集 10-20 個真實任務。\n- 每個任務保存輸入、預期輸出、允許工具、禁止行動、評分標準。\n- 保留成功與失敗案例。\n- 每次改 prompt、tool、skill、模型或上下文策略，都跑一次 smoke eval。\n\n# 觀測指標\n\n- success rate\n- pass@1 / pass@n\n- tool call count\n- tool error rate\n- token cost\n- latency p50 / p95\n- human escalation rate\n- unsafe action attempt rate\n- citation accuracy\n\n# 反模式\n\n- 只用 demo 問題，不用真實任務。\n- 只看最終答案，不看工具軌跡。\n- LLM judge 沒有 rubric。\n- eval set 與 prompt 調整互相污染，導致 overfit。\n- 沒有保留失敗案例。"
+  },
+  {
+    "id": "evaluator-optimizer",
+    "title": "Evaluator Optimizer",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/patterns/evaluator-optimizer",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "eval",
+      "self-correction",
+      "quality-loop"
+    ],
+    "relativePath": "patterns/evaluator-optimizer.md",
+    "summary": "Evaluator-optimizer pattern 用一個產生器建立初稿，再用評估器依 rubric 檢查並要求修正。它適合有清楚品質標準、但一次生成容易出錯的任務。",
+    "headings": [
+      "摘要",
+      "適用情境",
+      "設計方式",
+      "注意事項",
+      "輸出格式"
+    ],
+    "content": "# 摘要\n\nEvaluator-optimizer pattern 用一個產生器建立初稿，再用評估器依 rubric 檢查並要求修正。它適合有清楚品質標準、但一次生成容易出錯的任務。\n\n# 適用情境\n\n- 程式碼、文件、報告、客服回覆。\n- 有可描述的品質標準。\n- 失敗可透過迭代修正。\n\n# 設計方式\n\n1. Generator 產出候選結果。\n2. Evaluator 根據 rubric 找問題。\n3. Optimizer 根據評估修正。\n4. 達到門檻或到達迭代上限後停止。\n\n# 注意事項\n\n- Evaluator 不應只說「更好一點」，必須輸出具體缺陷。\n- 迭代上限要明確，避免成本失控。\n- 能用 deterministic checks 的地方不要只靠 LLM judge。\n\n# 輸出格式\n\n```yaml\nscore: 0.0\npass: false\nissues:\n  - severity: high\n    description: \"問題\"\n    suggested_fix: \"修正方式\"\n```"
+  },
+  {
+    "id": "knowledge-base-operating-model",
+    "title": "Knowledge Base Operating Model",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/guides/knowledge-base-operating-model",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "knowledge-base",
+      "governance",
+      "rag"
+    ],
+    "relativePath": "guides/knowledge-base-operating-model.md",
+    "summary": "本知識庫用 Markdown 做 source of truth，用 JSONL / embedding / index 做衍生檢索層。原始資料必須可讀、可審核、可引用；機器格式則應由原始資料生成，避免向量庫成為無法追溯的黑盒。",
+    "headings": [
+      "摘要",
+      "文件分層",
+      "1. Source Notes",
+      "2. Patterns",
+      "3. Guides",
+      "4. Generated",
+      "RAG Chunk 原則",
+      "審核節奏",
+      "命名規則",
+      "最小完成定義"
+    ],
+    "content": "# 摘要\n\n本知識庫用 Markdown 做 source of truth，用 JSONL / embedding / index 做衍生檢索層。原始資料必須可讀、可審核、可引用；機器格式則應由原始資料生成，避免向量庫成為無法追溯的黑盒。\n\n# 文件分層\n\n## 1. Source Notes\n\n`sources/` 放外部來源的摘要。每篇筆記必須回答：\n\n- 這份來源的核心主張是什麼？\n- 它對 agent、skill、tool、eval 哪一層有啟發？\n- 它有什麼適用邊界？\n\n## 2. Patterns\n\n`patterns/` 放可重用的架構模式，例如 workflow vs agent、orchestrator-worker、evaluator-optimizer、context-memory。\n\n## 3. Guides\n\n`guides/` 放內部開發指引。只有當一條規則被多個來源支持、或被我們的實驗驗證後，才應進入 guide。\n\n## 4. Generated\n\n`generated/` 放機器可讀檔案。這些檔案可以刪除重建，不應手動維護。\n\n# RAG Chunk 原則\n\n- chunk 應小而完整，一個 chunk 只承載一個觀點或一組規則。\n- 每個 chunk 必須保留 `source_id`、`url`、`section`、`topics`。\n- 不把整篇文章塞進向量庫；只放摘要、規則、可引用的片段與內部萃取。\n- 對高風險建議保留來源 URL 與人工審核狀態。\n\n# 審核節奏\n\n- 新來源先標 `seeded`。\n- 完成摘要、規則與限制後改為 `reviewed`。\n- 被整合進內部指南後改為 `distilled`。\n- 若來源過時，保留但標 `deprecated`，並在內文說明替代來源。\n\n# 命名規則\n\n- 檔名使用小寫英文與 hyphen。\n- `id` 必須與檔名接近，方便 agent 透過路徑搜尋。\n- 同一來源若有官方 docs 與 blog，分開建筆記。\n\n# 最小完成定義\n\n一份來源筆記至少要包含：\n\n- metadata\n- 摘要\n- 核心主張\n- 可轉化成我們的指引\n- 風險與限制\n- 引用資訊"
+  },
+  {
+    "id": "orchestrator-worker",
+    "title": "Orchestrator Worker",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/patterns/orchestrator-worker",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "multi-agent",
+      "orchestration",
+      "research-agent"
+    ],
+    "relativePath": "patterns/orchestrator-worker.md",
+    "summary": "Orchestrator-worker pattern 由主 agent 拆解任務、分派給 worker 或 subagent，再彙整結果。它最適合可平行探索的任務，例如深度研究、資料蒐集、多來源比對。",
+    "headings": [
+      "摘要",
+      "適用情境",
+      "不適用情境",
+      "設計原則",
+      "Worker 回傳格式",
+      "Eval 指標"
+    ],
+    "content": "# 摘要\n\nOrchestrator-worker pattern 由主 agent 拆解任務、分派給 worker 或 subagent，再彙整結果。它最適合可平行探索的任務，例如深度研究、資料蒐集、多來源比對。\n\n# 適用情境\n\n- 任務有多個相對獨立的子方向。\n- 單一 context 放不下所有探索資料。\n- 工具或資料來源很多。\n- 最終結果需要整合，而非每個子任務直接對使用者輸出。\n\n# 不適用情境\n\n- 子任務高度相依，必須頻繁同步。\n- 成本敏感且單 agent 已足夠。\n- 任務需要共享同一份精細狀態。\n\n# 設計原則\n\n- Orchestrator 負責策略、分派、品質檢查、彙整。\n- Worker 負責局部探索，回傳精簡證據與結論。\n- Worker 不回傳完整上下文，只回傳可引用摘要、來源與不確定性。\n- Orchestrator 要有停止條件，避免無限制展開。\n\n# Worker 回傳格式\n\n```yaml\nsubtask: \"研究方向\"\nanswer: \"局部結論\"\nevidence:\n  - claim: \"主張\"\n    source: \"URL 或檔案\"\n    confidence: high\nopen_questions:\n  - \"仍不確定的點\"\nrecommended_next_steps:\n  - \"是否需要追加搜尋\"\n```\n\n# Eval 指標\n\n- 覆蓋率：是否探索所有必要方向。\n- 引用品質：是否使用可靠來源。\n- 合成品質：最終答案是否消除重複與矛盾。\n- 成本效率：subagent 數量與 token 是否合理。"
+  },
+  {
+    "id": "skill-design-guide",
+    "title": "Skill Design Guide",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/guides/skill-design-guide",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "skill-design",
+      "procedural-knowledge",
+      "progressive-disclosure"
+    ],
+    "relativePath": "guides/skill-design-guide.md",
+    "summary": "Skill 是把程序知識、公司上下文、範本、腳本與檢查表封裝成 agent 可按需載入的資料夾。好的 skill 像給新同事的 onboarding guide：明確、可執行、可驗證，而且只在需要時載入。",
+    "headings": [
+      "摘要",
+      "什麼應該變成 Skill",
+      "什麼不應該變成 Skill",
+      "建議結構",
+      "SKILL.md 模板",
+      "Purpose",
+      "Use When",
+      "Do Not Use When",
+      "Workflow",
+      "Verification",
+      "設計原則",
+      "Eval 建議"
+    ],
+    "content": "# 摘要\n\nSkill 是把程序知識、公司上下文、範本、腳本與檢查表封裝成 agent 可按需載入的資料夾。好的 skill 像給新同事的 onboarding guide：明確、可執行、可驗證，而且只在需要時載入。\n\n# 什麼應該變成 Skill\n\n- 經常重複貼給 agent 的流程。\n- 某個領域的 SOP、標準、政策、品牌語氣。\n- 需要搭配腳本、模板、範例檔的任務。\n- 能明確描述觸發條件與完成條件的能力。\n\n# 什麼不應該變成 Skill\n\n- 一句普通偏好，例如「回答簡短一點」。\n- 會頻繁變動、需要即時 API 查詢的資料。\n- 沒有可驗證結果的模糊能力。\n- 應該由工具或後端服務處理的 deterministic operation。\n\n# 建議結構\n\n```text\nmy-skill/\n  SKILL.md\n  scripts/\n    validate.py\n  references/\n    policy.md\n  templates/\n    report.md\n  examples/\n    good-output.md\n```\n\n# SKILL.md 模板\n\n```md\n---\nname: my-skill\ndescription: Use when the user needs a specific repeatable workflow with clear input and output.\n---\n\n# Purpose\n\nDescribe the outcome this skill helps produce.\n\n# Use When\n\n- Trigger condition 1.\n- Trigger condition 2.\n\n# Do Not Use When\n\n- Boundary condition 1.\n\n# Workflow\n\n1. Gather required inputs.\n2. Read only the relevant reference files.\n3. Execute or adapt the workflow.\n4. Verify the result.\n\n# Verification\n\n- Check output schema.\n- Run validation script if available.\n- Compare against examples.\n```\n\n# 設計原則\n\n- `description` 是最重要的觸發欄位，必須具體，不要寫成萬用能力。\n- `SKILL.md` 只放任務流程與索引，不放整本手冊。\n- 長內容放 `references/`，需要時再讀。\n- 可機械化的步驟放 `scripts/`，降低模型自由發揮。\n- 每個 skill 至少要有一個驗證步驟。\n\n# Eval 建議\n\n每個 skill 建議保留 5-10 個測試案例：\n\n- 明確應觸發 skill 的案例。\n- 不應觸發 skill 的案例。\n- 缺資料時應詢問的案例。\n- 錯誤輸入或邊界條件。\n- 成功輸出的 golden sample。"
+  },
+  {
+    "id": "tool-design-guide",
+    "title": "Tool Design Guide",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/guides/tool-design-guide",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "tool-design",
+      "mcp",
+      "agent-ergonomics"
+    ],
+    "relativePath": "guides/tool-design-guide.md",
+    "summary": "Agent tool 不是給工程師呼叫的普通 API。工具設計的使用者是非 deterministic 的模型，因此要讓模型容易選對工具、傳對參數、理解結果、知道下一步。",
+    "headings": [
+      "摘要",
+      "工具選擇",
+      "命名",
+      "參數",
+      "回傳",
+      "錯誤處理",
+      "工具 Eval",
+      "MCP 與工具搜尋"
+    ],
+    "content": "# 摘要\n\nAgent tool 不是給工程師呼叫的普通 API。工具設計的使用者是非 deterministic 的模型，因此要讓模型容易選對工具、傳對參數、理解結果、知道下一步。\n\n# 工具選擇\n\n- 優先實作少量高價值工具。\n- 不要把所有 CRUD API 直接暴露給 agent。\n- 工具應映射到任務語意：搜尋、比較、建立、更新、驗證、提交。\n- 大量資料先在工具或程式中過濾，不要整包丟進 context。\n\n# 命名\n\n- 用動詞 + 業務物件，例如 `search_invoices`、`create_refund_request`。\n- 同服務工具使用 namespace，例如 `crm_search_customers`、`crm_update_customer`。\n- 避免抽象名稱，例如 `execute`、`process`，除非是 sandbox 類工具且有嚴格 schema。\n\n# 參數\n\n- 參數要少而語意清楚。\n- 必填欄位只保留真正必要的資訊。\n- 使用 enum 限制狀態、類型、模式。\n- 對危險操作加入 `dry_run`、`confirm` 或 human approval。\n\n# 回傳\n\n工具回傳要包含：\n\n- `status`: success | partial | failed\n- `summary`: 人類與 agent 都能快速理解的結果\n- `data`: 精簡結構化資料\n- `next_actions`: 可能的下一步\n- `warnings`: 風險、限制、資料缺口\n- `trace_id`: 方便追蹤與 debug\n\n# 錯誤處理\n\n- 錯誤訊息要可行動，避免只回 `500`。\n- 區分使用者輸入錯、權限錯、外部服務錯、暫時性錯誤。\n- 對可重試錯誤給 retry 建議。\n- 對不可重試錯誤給替代路徑或人工接管建議。\n\n# 工具 Eval\n\n工具上線前至少測：\n\n- agent 是否選對工具。\n- agent 是否能填對參數。\n- agent 是否能根據工具結果修正下一步。\n- 工具回傳是否過長。\n- 失敗時 agent 是否能恢復。\n\n# MCP 與工具搜尋\n\n當工具數量很多時：\n\n- 使用 tool search 或檔案式工具目錄，讓 agent 按需發現工具。\n- 只載入當前任務需要的工具 schema。\n- 對大型資料操作，讓 agent 寫程式呼叫工具並在執行環境中過濾結果。"
+  },
+  {
+    "id": "vertical-agent-development-guide",
+    "title": "Vertical Agent Development Guide",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/guides/vertical-agent-development-guide",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "vertical-agent",
+      "agent-design",
+      "orchestration"
+    ],
+    "relativePath": "guides/vertical-agent-development-guide.md",
+    "summary": "垂直 agent 不是「多塞一個強 prompt」；它是任務邊界、技能、工具、上下文、驗證、權限與營運監控的組合。第一原則是：先用最簡單的 workflow 或單次 LLM call，只有當任務需要動態規劃、工具選擇、跨步驟修正時才升級為 agent。",
+    "headings": [
+      "摘要",
+      "建立流程",
+      "1. 定義任務邊界",
+      "2. 選擇架構",
+      "3. 設計上下文",
+      "4. 設計工具",
+      "5. 設計 Skill",
+      "6. 設計 Eval",
+      "7. 設計安全與營運",
+      "最小 Agent Spec",
+      "完成條件"
+    ],
+    "content": "# 摘要\n\n垂直 agent 不是「多塞一個強 prompt」；它是任務邊界、技能、工具、上下文、驗證、權限與營運監控的組合。第一原則是：先用最簡單的 workflow 或單次 LLM call，只有當任務需要動態規劃、工具選擇、跨步驟修正時才升級為 agent。\n\n# 建立流程\n\n## 1. 定義任務邊界\n\n- 寫下 agent 要完成的業務結果，而不是只寫能力名稱。\n- 列出輸入、可採取行動、輸出格式、不可做事項。\n- 判斷任務是否真的需要 agent：若流程固定、資料來源固定、判斷規則清楚，優先用 workflow。\n\n## 2. 選擇架構\n\n- 單步任務：LLM call + retrieval + examples。\n- 明確流程：workflow。\n- 需要路由：routing pattern。\n- 需要品質迭代：evaluator-optimizer。\n- 需要平行研究：orchestrator-worker / multi-agent。\n- 需要長期任務：durable session + context management + checkpoint。\n\n## 3. 設計上下文\n\n- 系統 prompt 只放穩定原則與不可違反的政策。\n- 任務資料、公司知識、流程 SOP 應放在 skill 或檔案中，按需載入。\n- 大量資料用搜尋、索引或程式過濾後再進入模型。\n\n## 4. 設計工具\n\n- 工具應對應 agent 的主要行動，而不是直接暴露所有 API endpoint。\n- 工具名稱要反映任務語意，例如 `search_customers` 比 `list_customers` 更適合 agent。\n- 工具回傳要讓 agent 能判斷下一步：狀態、關鍵欄位、失敗原因、下一個可行動建議。\n\n## 5. 設計 Skill\n\n- 把重複貼的指令、SOP、檢查表變成 skill。\n- Skill 應包含觸發條件、步驟、可用資源、驗證方式。\n- Skill 要支援 progressive disclosure：metadata 先載入，細節按需讀取。\n\n## 6. 設計 Eval\n\n- 先用 10-20 個真實任務樣本建立小型 eval。\n- 同時測結果與過程：答案正確性、引用品質、工具使用效率、政策遵守、成本與延遲。\n- 對開放式輸出可用 LLM-as-judge，但 rubric 必須明確，且要抽樣做人類覆核。\n\n## 7. 設計安全與營運\n\n- 高風險工具需要 human-in-the-loop 或明確確認。\n- 憑證不應出現在 agent 可讀 sandbox 中。\n- 記錄 session、tool calls、成本、錯誤、人工接管。\n- 所有外部輸入視為不可信，包括網頁、文件、使用者上傳檔。\n\n# 最小 Agent Spec\n\n```yaml\nname: example-agent\nbusiness_outcome: \"完成某個可驗證的業務結果\"\nscope:\n  can_do:\n    - \"允許的任務\"\n  cannot_do:\n    - \"禁止的任務\"\ninputs:\n  - name: user_request\n    type: text\ntools:\n  - search_records\n  - update_record\nskills:\n  - domain-sop\ncontext_sources:\n  - knowledge-base\n  - user-files\nverification:\n  - \"輸出符合 schema\"\n  - \"引用可追溯\"\n  - \"高風險行動已取得確認\"\nhandoff:\n  human_required_when:\n    - \"資料不足\"\n    - \"政策衝突\"\n    - \"金錢、法律、醫療或權限變更\"\nmetrics:\n  - success_rate\n  - tool_error_rate\n  - average_cost\n  - latency_p95\n```\n\n# 完成條件\n\n一個垂直 agent 達到可試營運狀態時，至少要有：\n\n- 清楚任務邊界。\n- 至少一份 skill 或 SOP。\n- 工具規格與錯誤處理。\n- 小型 eval set。\n- 追蹤與人工接管策略。"
+  },
+  {
+    "id": "workflow-vs-agent",
+    "title": "Workflow vs Agent",
+    "type": "internal-guide",
+    "source": "Internal",
+    "sourceUrl": "https://local/agent-knowledge-base/patterns/workflow-vs-agent",
+    "published": "2026-06-25",
+    "retrieved": "2026-06-25",
+    "status": "distilled",
+    "topics": [
+      "workflow",
+      "agent",
+      "architecture-decision"
+    ],
+    "relativePath": "patterns/workflow-vs-agent.md",
+    "summary": "先問：這個任務是否需要模型自己決定下一步？",
+    "headings": [
+      "判斷問題",
+      "使用 Workflow",
+      "使用 Agent",
+      "成本與風險",
+      "內部決策表"
+    ],
+    "content": "# 判斷問題\n\n先問：這個任務是否需要模型自己決定下一步？\n\n若答案是否，通常用 workflow。若答案是，才考慮 agent。\n\n# 使用 Workflow\n\n適合：\n\n- 流程固定。\n- 每一步的輸入輸出明確。\n- 合規或營運需要高可預測性。\n- 失敗處理可以事先定義。\n\n常見 pattern：\n\n- prompt chaining\n- routing\n- parallelization\n- evaluator-optimizer\n\n# 使用 Agent\n\n適合：\n\n- 任務路徑無法預先寫死。\n- 需要動態搜尋、嘗試、修正。\n- 需要跨多工具、多資料源做長鏈決策。\n- 成功標準清楚，但過程開放。\n\n# 成本與風險\n\nAgent 通常換來更高彈性，但成本、延遲、不可預測性與 eval 難度也更高。設計時應明確寫下為什麼 workflow 不夠用。\n\n# 內部決策表\n\n| 條件 | 建議 |\n|---|---|\n| 單一輸入、單一輸出 | LLM call |\n| 固定多步驟 | Workflow |\n| 要分類後走不同路徑 | Routing |\n| 要產生後自動檢查修正 | Evaluator-optimizer |\n| 要平行探索資訊 | Orchestrator-worker |\n| 要自主規劃與工具選擇 | Agent |"
+  },
+  {
+    "id": "anthropic-claude-agent-sdk",
+    "title": "Building Agents with the Claude Agent SDK",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk",
+    "published": "2025-09-29",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "agent-sdk",
+      "agent-loop",
+      "computer-use",
+      "subagents"
+    ],
+    "relativePath": "sources/anthropic/claude-agent-sdk.md",
+    "summary": "Anthropic 以 Claude Agent SDK 說明如何把 Claude Code 的 agent loop 泛化到其他垂直任務。核心 loop 是 gather context、take action、verify work、repeat。這篇對建立自己的 agent runtime 與能力邊界很有價值。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nAnthropic 以 Claude Agent SDK 說明如何把 Claude Code 的 agent loop 泛化到其他垂直任務。核心 loop 是 gather context、take action、verify work、repeat。這篇對建立自己的 agent runtime 與能力邊界很有價值。\n\n# 核心主張\n\n- 給 agent 一個可操作的電腦環境，能讓它像人類工作者一樣讀檔、搜尋、寫程式、檢查結果。\n- Subagents 可用來平行化與隔離 context。\n- 檔案系統本身可以成為 context engineering 的媒介。\n- Agent 要能驗證自己的工作，可靠性才會提升。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- 垂直 agent runtime 應支援 context gathering、action tools、verification tools。\n- 對長任務支援 compaction、notes、checkpoint 或 session log。\n\n## Skill 設計\n\n- Skill 可以作為 agent 可載入的任務能力，放在檔案系統中讓 agent 自行發現。\n\n## Tool 設計\n\n- 除了 API tools，也要考慮 general-purpose execution：shell、script、file operations。\n- 可被 code 呼叫的工具可降低多輪自然語言 tool call 的成本。\n\n## Eval 設計\n\n- 驗證工具要成為 eval 的一部分，例如測試、lint、渲染、查詢、交叉比對。\n\n# 風險與限制\n\n- 給 agent 電腦環境會提高能力，也提高安全隔離與權限管理要求。\n\n# 引用\n\n- BibTeX key: `anthropic_claude_agent_sdk_2025`"
+  },
+  {
+    "id": "anthropic-building-effective-agents",
+    "title": "Building Effective Agents",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/building-effective-agents",
+    "published": "2024-12-19",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "agent-patterns",
+      "workflow",
+      "orchestration",
+      "architecture-decision"
+    ],
+    "relativePath": "sources/anthropic/building-effective-agents.md",
+    "summary": "這是 Anthropic 最重要的 agent 入門工程文章之一。核心觀點是：成功的 agentic system 通常不是從複雜框架開始，而是從簡單、可組合的 pattern 開始。文章清楚區分 workflow 與 agent，並提出多個常見設計模式。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\n這是 Anthropic 最重要的 agent 入門工程文章之一。核心觀點是：成功的 agentic system 通常不是從複雜框架開始，而是從簡單、可組合的 pattern 開始。文章清楚區分 workflow 與 agent，並提出多個常見設計模式。\n\n# 核心主張\n\n- Workflow 是預先定義好的程式路徑；agent 是模型動態控制流程與工具使用。\n- 先找最簡單可行方案，不要一開始就上複雜 agent framework。\n- Agentic system 會增加成本與延遲，必須換來更好的任務表現才值得。\n- 可重用 pattern 包含 prompt chaining、routing、parallelization、orchestrator-worker、evaluator-optimizer 與 autonomous agent。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- 每個垂直 agent spec 都要先回答：為什麼 workflow 不夠？\n- 若任務路徑固定，用 workflow；若路徑需要模型自行探索，才使用 agent。\n- 架構從單一 LLM call、retrieval、workflow 逐步增加複雜度。\n\n## Skill 設計\n\n- Skill 不應替代架構判斷；skill 是讓 agent 更懂某個流程，不是讓不該 agent 化的任務變成 agent。\n- Skill 可以對應文章中的 pattern，例如 research skill 使用 orchestrator-worker，review skill 使用 evaluator-optimizer。\n\n## Tool 設計\n\n- Tool 應服務於 pattern，例如 routing 需要 classifier tool，research agent 需要 search / fetch / cite tools。\n- 工具數量與工具回傳內容都應控制，避免佔滿 context。\n\n## Eval 設計\n\n- Eval 要比較「更簡單的 baseline」與「agentic system」的差距。\n- 若 agent 只提高些微品質但成本大增，應回退到 workflow。\n\n# 風險與限制\n\n- 文章是高層 pattern 指南，沒有提供完整 production runtime 規格。\n- 對長任務、權限、安全、狀態持久化的細節需要搭配其他來源。\n\n# 引用\n\n- BibTeX key: `anthropic_building_effective_agents_2024`"
+  },
+  {
+    "id": "anthropic-claude-code-best-practices",
+    "title": "Claude Code Best Practices for Agentic Coding",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/claude-code-best-practices",
+    "published": "2025-04-18",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "coding-agent",
+      "verification",
+      "workflow"
+    ],
+    "relativePath": "sources/anthropic/claude-code-best-practices.md",
+    "summary": "這篇文章從 Claude Code 的使用方式出發，對 coding agent 的工作循環很有啟發：先探索、再計畫、再實作、最後驗證。對任何垂直 agent 來說，這個模式可泛化成 gather context、plan、act、verify、iterate。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\n這篇文章從 Claude Code 的使用方式出發，對 coding agent 的工作循環很有啟發：先探索、再計畫、再實作、最後驗證。對任何垂直 agent 來說，這個模式可泛化成 gather context、plan、act、verify、iterate。\n\n# 核心主張\n\n- 給 agent 明確上下文與可執行驗證方式。\n- 大任務先探索與規劃，不要直接改。\n- 讓 agent 使用真實工具檢查結果，而不是只靠自信回答。\n- 保留專案記憶與操作習慣，減少每次重新發現。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- 所有垂直 agent 都應有固定 loop：探索、計畫、執行、驗證、回報。\n- 對高變更任務，先建立 plan 或 todo，再逐步執行。\n\n## Skill 設計\n\n- 可建立 `run-and-verify`、`review-output`、`prepare-plan` 等通用 skill。\n- Skill 中要寫明「如何驗證」，而不是只寫「做得更好」。\n\n## Tool 設計\n\n- 對 coding / 文件 / 資料 agent，工具應提供讀取、修改、執行、驗證閉環。\n\n## Eval 設計\n\n- Eval 應要求 agent 產出可驗證 artifact，而非只產生文字說明。\n\n# 風險與限制\n\n- Coding agent 的模式可泛化，但非 coding 場景需要替換成該領域的真實驗證工具。\n\n# 引用\n\n- BibTeX key: `anthropic_claude_code_best_practices_2025`"
+  },
+  {
+    "id": "anthropic-code-execution-with-mcp",
+    "title": "Code Execution with MCP",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/code-execution-with-mcp",
+    "published": "2025-11-04",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "mcp",
+      "code-execution",
+      "tool-discovery",
+      "context-efficiency"
+    ],
+    "relativePath": "sources/anthropic/code-execution-with-mcp.md",
+    "summary": "這篇文章說明 agent 不一定要透過自然語言一個一個呼叫 MCP 工具；在某些情境，讓 agent 寫程式呼叫工具、過濾資料、管理中間狀態會更有效率，也更保護隱私。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\n這篇文章說明 agent 不一定要透過自然語言一個一個呼叫 MCP 工具；在某些情境，讓 agent 寫程式呼叫工具、過濾資料、管理中間狀態會更有效率，也更保護隱私。\n\n# 核心主張\n\n- 工具定義與工具結果都可能耗費大量 context。\n- 透過程式碼呼叫 MCP，可以按需載入工具、過濾資料、批次執行邏輯。\n- 中間資料可留在執行環境，不必全部送進模型 context。\n- Tool search / filesystem-style discovery 能支援大量工具。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- 垂直 agent 若需要處理大量資料，應支援 code execution 或 server-side filtering。\n- 對多工具場景，建立工具目錄與搜尋，而非一次載入全部 schema。\n\n## Skill 設計\n\n- Skill 可包含範例腳本，教 agent 如何批次呼叫工具。\n\n## Tool 設計\n\n- MCP 工具應提供 search / inspect / execute 層級，支持 progressive disclosure。\n- 對敏感資料，讓工具或執行環境完成過濾，只回傳必要摘要。\n\n## Eval 設計\n\n- Eval 要測 token usage、隱私暴露、工具調用效率與結果正確性。\n\n# 風險與限制\n\n- Code execution 需要 sandbox、權限與資源限制。\n- Agent 生成的程式碼也可能有 bug，因此需要 dry run 與驗證。\n\n# 引用\n\n- BibTeX key: `anthropic_code_execution_mcp_2025`"
+  },
+  {
+    "id": "anthropic-demystifying-evals-for-ai-agents",
+    "title": "Demystifying Evals for AI Agents",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+    "published": "2026-01-09",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "eval",
+      "agent-quality",
+      "deployment"
+    ],
+    "relativePath": "sources/anthropic/demystifying-evals-for-ai-agents.md",
+    "summary": "這篇文章聚焦 agent eval 的困難：agent 會多輪推理、呼叫工具、改變狀態，不能只用傳統單輸入單輸出測試。它提供建立自動 eval、LLM-as-judge 與人工覆核的實務方向。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\n這篇文章聚焦 agent eval 的困難：agent 會多輪推理、呼叫工具、改變狀態，不能只用傳統單輸入單輸出測試。它提供建立自動 eval、LLM-as-judge 與人工覆核的實務方向。\n\n# 核心主張\n\n- Eval 讓開發團隊在 production 前看見行為變化。\n- Agent eval 要測輸出，也要測工具軌跡與過程合理性。\n- 不同風險層級需要不同 grader：程式化檢查、LLM judge、人類審核。\n- Eval 應在開發早期就開始，小樣本也有價值。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- Agent spec 必須同步定義 eval spec，不能等實作完才補。\n- 每個 agent 都要有停止條件、失敗條件與人工接管條件。\n\n## Skill 設計\n\n- Skill 發布前要有觸發與不觸發案例。\n- Skill 變更時要跑 regression eval。\n\n## Tool 設計\n\n- Tool eval 不只測 API 正常，也測 agent 是否理解工具。\n- 工具回傳格式改動需要檢查 agent 是否仍能正確下一步。\n\n## Eval 設計\n\n- Eval set 應包含 happy path、邊界、錯誤資料、惡意輸入。\n- LLM judge 必須使用固定 rubric，並抽樣與人類判斷對齊。\n\n# 風險與限制\n\n- LLM-as-judge 會有偏差，不能完全取代人工審核。\n- Eval set 容易被 prompt 過度擬合，需要保留 held-out cases。\n\n# 引用\n\n- BibTeX key: `anthropic_agent_evals_2026`"
+  },
+  {
+    "id": "anthropic-effective-context-engineering",
+    "title": "Effective Context Engineering for AI Agents",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+    "published": "2025-09-29",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "context-engineering",
+      "memory",
+      "retrieval",
+      "long-horizon-agents"
+    ],
+    "relativePath": "sources/anthropic/effective-context-engineering.md",
+    "summary": "這篇文章把 prompt engineering 擴展成 context engineering：重點不只是寫什麼指令，而是每一次模型推理時要讓哪些資訊進入有限的 context。對垂直 agent 來說，這是知識庫、skill、工具回傳、session log 與 memory 的核心設計依據。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\n這篇文章把 prompt engineering 擴展成 context engineering：重點不只是寫什麼指令，而是每一次模型推理時要讓哪些資訊進入有限的 context。對垂直 agent 來說，這是知識庫、skill、工具回傳、session log 與 memory 的核心設計依據。\n\n# 核心主張\n\n- Context 是有限資源，更多 token 不一定帶來更好結果。\n- Agent loop 會持續產生新資訊，因此需要動態整理 context。\n- 大量資料應用搜尋、摘要、note-taking、compaction、subagent 隔離等策略管理。\n- Context management 是 agent reliability 的核心，不只是成本優化。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- Agent runtime 要把穩定規則、任務狀態、工具結果、外部知識分層。\n- 長任務需要 session log、checkpoint 或記憶檔，而不是只靠當前 context。\n\n## Skill 設計\n\n- Skill 應把 metadata 與長內容分離，讓 agent 先知道 skill 存在，再按需讀取。\n- Skill 內部資源要有索引與路徑說明。\n\n## Tool 設計\n\n- 工具回傳要 token efficient，只回傳決策需要的資訊。\n- 大型資料工具應支援查詢、過濾與摘要。\n\n## Eval 設計\n\n- Eval 應測 context 策略：過多、過少、錯誤排序、錯誤摘要都可能導致失敗。\n- 長任務 eval 要觀察 agent 是否遺失目標、重複行動或忽略早期限制。\n\n# 風險與限制\n\n- 摘要與 compaction 會做不可逆取捨，需要能回查原始 session 或來源。\n- Retrieval 可能取回語意相近但任務不相關的內容。\n\n# 引用\n\n- BibTeX key: `anthropic_context_engineering_2025`"
+  },
+  {
+    "id": "anthropic-agent-skills",
+    "title": "Equipping Agents for the Real World with Agent Skills",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills",
+    "published": "2025-10-16",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "skill-design",
+      "procedural-knowledge",
+      "progressive-disclosure",
+      "context-engineering"
+    ],
+    "relativePath": "sources/anthropic/agent-skills.md",
+    "summary": "Anthropic 將 Agent Skills 定義為包含 `SKILL.md`、腳本、參考資料與資源的資料夾，用來把程序知識封裝成 agent 可按需載入的能力。這是後續建立「垂直 agent / skill 開發指引」的核心來源。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nAnthropic 將 Agent Skills 定義為包含 `SKILL.md`、腳本、參考資料與資源的資料夾，用來把程序知識封裝成 agent 可按需載入的能力。這是後續建立「垂直 agent / skill 開發指引」的核心來源。\n\n# 核心主張\n\n- Skill 是把領域知識、流程、工具使用方式與範本包成可重用能力。\n- Skill 的設計關鍵是 progressive disclosure：先讓 agent 看到 metadata，需要時才載入完整內容與資源。\n- Skill 比單純 prompt 更可維護，因為它能攜帶 scripts、templates、references。\n- Skill 適合捕捉團隊或組織的偏好與 SOP。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- 垂直 agent 應由「基礎 agent loop + domain skills + tools + eval」組成。\n- 多個垂直場景可共用同一個 agent runtime，只替換 skills 與工具權限。\n\n## Skill 設計\n\n- 每個 skill 需要清楚的觸發描述、使用邊界、工作流程與驗證方式。\n- `SKILL.md` 不應塞滿長文件；長文件應放 `references/`。\n- 可機械化步驟應放進 `scripts/`，讓 agent 呼叫而不是憑語言描述重做。\n\n## Tool 設計\n\n- Skill 可以教 agent 什麼時候使用哪些工具，以及工具結果如何解讀。\n- 對於複雜工具，skill 應包含範例與失敗恢復策略。\n\n## Eval 設計\n\n- Skill eval 至少要測觸發準確率、輸出品質、是否遵守流程、是否能在缺資料時詢問。\n\n# 風險與限制\n\n- Skill 會讓 agent 更有能力，也可能帶來供應鏈與權限風險。\n- Skill 描述過寬會過度觸發，描述過窄則可能漏用。\n- 需要建立內部審核與版本控管流程。\n\n# 引用\n\n- BibTeX key: `anthropic_agent_skills_2025`\n- Related: https://agentskills.io/home"
+  },
+  {
+    "id": "anthropic-harness-design-long-running-apps",
+    "title": "Harness Design for Long-running Application Development",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/harness-design-long-running-apps",
+    "published": "2026-03-24",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "harness-design",
+      "long-running-agents",
+      "frontend",
+      "evaluator-optimizer"
+    ],
+    "relativePath": "sources/anthropic/harness-design-long-running-apps.md",
+    "summary": "這篇文章討論長時間 autonomous app development 的 harness 設計，包含 planner、generator、evaluator 等角色，以及透過 structured artifacts 在 session 間交接 context。它對長任務垂直 agent 的分工與狀態交接很有參考價值。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\n這篇文章討論長時間 autonomous app development 的 harness 設計，包含 planner、generator、evaluator 等角色，以及透過 structured artifacts 在 session 間交接 context。它對長任務垂直 agent 的分工與狀態交接很有參考價值。\n\n# 核心主張\n\n- Harness 設計會大幅影響 agent 表現。\n- 長任務可拆成 planner、generator、evaluator 等角色。\n- 跨 session 的 structured artifacts 可降低 context 遺失。\n- 評估器不只是測正確性，也可檢查主觀品質，例如 frontend design。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- 長任務 agent 應明確產出 plan、task list、handoff notes、verification report。\n- 可把主觀品質任務拆成 generator 與 evaluator 互相迭代。\n\n## Skill 設計\n\n- 建立 `handoff-notes` skill，規範跨 session 必須記錄目標、決策、未完成事項、驗證狀態。\n\n## Tool 設計\n\n- 工具應支援產生可檢查 artifact，例如 screenshot、test report、rendered file。\n\n## Eval 設計\n\n- 長任務 eval 要測任務拆解品質、交接品質、最終 artifact 品質與驗證完整度。\n\n# 風險與限制\n\n- 多角色 agent 會增加 orchestration 複雜度。\n- 主觀品質 evaluator 需要與人類偏好校準。\n\n# 引用\n\n- BibTeX key: `anthropic_harness_design_2026`"
+  },
+  {
+    "id": "anthropic-multi-agent-research-system",
+    "title": "How We Built Our Multi-Agent Research System",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/multi-agent-research-system",
+    "published": "2025-06-13",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "multi-agent",
+      "orchestrator-worker",
+      "research-agent",
+      "eval"
+    ],
+    "relativePath": "sources/anthropic/multi-agent-research-system.md",
+    "summary": "Anthropic 以 Research 功能為例，說明多 agent 系統如何透過 lead agent 與 subagents 平行搜尋、過濾與彙整資訊。這是設計 research agent、market intelligence agent、due diligence agent 的重要參考。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nAnthropic 以 Research 功能為例，說明多 agent 系統如何透過 lead agent 與 subagents 平行搜尋、過濾與彙整資訊。這是設計 research agent、market intelligence agent、due diligence agent 的重要參考。\n\n# 核心主張\n\n- Multi-agent 最適合可平行探索、資訊量超過單一 context、工具很多的任務。\n- Lead agent 負責規劃與整合；subagents 負責局部探索並回傳精簡結果。\n- 多 agent 系統會顯著增加 token 與成本，因此只適合高價值任務。\n- Eval 要結合小樣本快速迭代、LLM judge 與人類測試。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- 只有在任務可平行化時才使用 multi-agent。\n- Lead agent 的 prompt 應定義分工、努力預算、停止條件與整合標準。\n- Subagent 回傳證據摘要，而不是完整搜尋過程。\n\n## Skill 設計\n\n- 可建立 `deep-research` skill：包含查詢拆解、來源品質、引用格式、subagent 回傳格式。\n\n## Tool 設計\n\n- Research 工具要支援搜尋、開頁、摘錄、引用、來源品質判斷。\n- Subagent 工具權限可小於 lead agent，降低風險。\n\n## Eval 設計\n\n- Rubric 可含 factual accuracy、citation accuracy、completeness、source quality、tool efficiency。\n- 小型 eval set 應代表真實研究問題，而不是只測 trivia。\n\n# 風險與限制\n\n- 多 agent 成本高，且協調失誤可能放大。\n- 不適合高度依賴共享狀態或需要緊密同步的任務。\n\n# 引用\n\n- BibTeX key: `anthropic_multi_agent_research_2025`"
+  },
+  {
+    "id": "anthropic-managed-agents",
+    "title": "Scaling Managed Agents",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/managed-agents",
+    "published": "2026-04-08",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "managed-agents",
+      "long-horizon-agents",
+      "sandbox",
+      "security",
+      "session-log"
+    ],
+    "relativePath": "sources/anthropic/managed-agents.md",
+    "summary": "Anthropic 用 Managed Agents 說明長任務 agent 的基礎設施設計：把 brain、hands、session 分離。對我們來說，這是做 production agent 時非常重要的安全與可靠性參考。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nAnthropic 用 Managed Agents 說明長任務 agent 的基礎設施設計：把 brain、hands、session 分離。對我們來說，這是做 production agent 時非常重要的安全與可靠性參考。\n\n# 核心主張\n\n- Harness、sandbox、session log 應解耦，讓每個部分可替換、可恢復、可隔離。\n- Agent 生成的程式碼不應和憑證放在同一個可讀環境。\n- Session log 是長任務的 durable context object，可供恢復與查詢。\n- Sandbox / tools 應以小介面被 agent harness 呼叫。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- Production agent 架構分為 brain、hands、session、policy、observability。\n- 長任務必須有可恢復 session，而不只靠當前 prompt。\n\n## Skill 設計\n\n- Skill 可以描述任務流程，但不應直接包含敏感憑證或秘密。\n\n## Tool 設計\n\n- 工具代理層應處理憑證，agent 不直接接觸 token。\n- Sandbox 失敗應回傳可恢復錯誤，讓 agent 可重試或重建環境。\n\n## Eval 設計\n\n- 除功能 eval 外，要測重啟恢復、sandbox failure、權限邊界、憑證不可見性。\n\n# 風險與限制\n\n- 架構較重，早期 prototype 不一定需要完整 managed-agent 形態。\n- 但只要涉及長任務、外部系統寫入或敏感資料，就應儘早考慮這些邊界。\n\n# 引用\n\n- BibTeX key: `anthropic_managed_agents_2026`"
+  },
+  {
+    "id": "anthropic-think-tool",
+    "title": "The Think Tool",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/claude-think-tool",
+    "published": "2025-03-20",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "reasoning",
+      "tool-use",
+      "policy",
+      "sequential-decision"
+    ],
+    "relativePath": "sources/anthropic/think-tool.md",
+    "summary": "Anthropic 曾提出 `think` tool，讓 Claude 在複雜工具使用中有一個顯式思考步驟。該文後續更新指出，較新的 extended thinking 通常是更好的選項；但它仍提供一個重要設計洞見：在長鏈工具使用與政策密集場景中，agent 需要暫停、整理新資訊、再決策。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nAnthropic 曾提出 `think` tool，讓 Claude 在複雜工具使用中有一個顯式思考步驟。該文後續更新指出，較新的 extended thinking 通常是更好的選項；但它仍提供一個重要設計洞見：在長鏈工具使用與政策密集場景中，agent 需要暫停、整理新資訊、再決策。\n\n# 核心主張\n\n- 長鏈 tool calls 中，模型需要明確空間整理工具結果與政策約束。\n- `think` 類機制適合 sequential decisions、policy-heavy environments、複雜工具結果分析。\n- 對簡單工具使用或不需工具的推理，新模型的 extended thinking 更合適。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- 對政策密集任務，agent loop 應加入「檢查政策與狀態」的中間步驟。\n- 不一定要做成 tool，也可以做成 workflow step 或 evaluator。\n\n## Skill 設計\n\n- Skill 可要求 agent 在執行高風險動作前先列出依據、缺口與下一步。\n\n## Tool 設計\n\n- 若提供 think-like tool，必須明確它不取得新資料、不改變外部狀態，只記錄推理。\n\n## Eval 設計\n\n- 測是否降低政策違反、錯誤工具呼叫與重複行動。\n\n# 風險與限制\n\n- 此 pattern 可能增加 token 與延遲。\n- 對支援 extended thinking 的新模型，應優先使用模型原生能力。\n\n# 引用\n\n- BibTeX key: `anthropic_think_tool_2025`"
+  },
+  {
+    "id": "anthropic-writing-effective-tools",
+    "title": "Writing Effective Tools for Agents",
+    "type": "official-guide",
+    "source": "Anthropic",
+    "sourceUrl": "https://www.anthropic.com/engineering/writing-tools-for-agents",
+    "published": "2025-09-11",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "tool-design",
+      "mcp",
+      "agent-ergonomics",
+      "eval"
+    ],
+    "relativePath": "sources/anthropic/writing-effective-tools.md",
+    "summary": "這篇文章把工具視為「deterministic software 與 non-deterministic agent 之間的契約」。它的重點不是如何寫 API，而是如何設計 agent 容易理解、選擇、呼叫、恢復的工具。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "Agent 設計",
+      "Skill 設計",
+      "Tool 設計",
+      "Eval 設計",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\n這篇文章把工具視為「deterministic software 與 non-deterministic agent 之間的契約」。它的重點不是如何寫 API，而是如何設計 agent 容易理解、選擇、呼叫、恢復的工具。\n\n# 核心主張\n\n- 工具要針對 agent 的 affordance 設計，而不是照搬既有 API。\n- 多工具不一定更好；少量高價值、語意清楚的工具通常更可靠。\n- Tool namespacing 可降低工具選錯的機率。\n- 工具回傳要有意義、精簡、可行動。\n- 應用真實任務 eval 迭代工具設計。\n\n# 可轉化成我們的指引\n\n## Agent 設計\n\n- Agent spec 要列出主要行動，再由這些行動推導工具，而不是從現有 API 反推 agent。\n\n## Skill 設計\n\n- Skill 應說明特定任務中工具的使用順序、常見錯誤與復原策略。\n\n## Tool 設計\n\n- 工具名稱使用業務語意，例如 `search_invoices`、`create_refund_request`。\n- 大量資料查詢要提供 search / filter / pagination，避免 list-all。\n- 回傳包含 `status`、`summary`、`data`、`warnings`、`next_actions`。\n- 危險工具應支援 dry run、確認與審計紀錄。\n\n## Eval 設計\n\n- 為每個工具建立 agent-driven eval：看模型是否能選對工具、填對參數、理解回傳、處理失敗。\n- 工具改版需要 regression eval，避免改善一個任務卻破壞其他任務。\n\n# 風險與限制\n\n- 工具設計很容易被既有後端 API 結構綁架。\n- 如果沒有 eval，工具 prompt 與 schema 的改動很難判斷好壞。\n\n# 引用\n\n- BibTeX key: `anthropic_writing_effective_tools_2025`"
+  },
+  {
+    "id": "openai-practical-guide-building-agents",
+    "title": "A Practical Guide to Building Agents",
+    "type": "platform-guide",
+    "source": "OpenAI",
+    "sourceUrl": "https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf",
+    "published": "2025-03-11",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "agent-design",
+      "orchestration",
+      "safety",
+      "production"
+    ],
+    "relativePath": "sources/platforms/openai-practical-guide.md",
+    "summary": "OpenAI 的 agent 建構指南偏產品與工程導向，適合用來補足 Anthropic 文章之外的 agent 導入流程。重點包含用例選擇、agent 邏輯、orchestration、guardrails 與安全可預測性。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nOpenAI 的 agent 建構指南偏產品與工程導向，適合用來補足 Anthropic 文章之外的 agent 導入流程。重點包含用例選擇、agent 邏輯、orchestration、guardrails 與安全可預測性。\n\n# 核心主張\n\n- Agent 適合需要自主規劃、工具使用、多步驟決策的任務。\n- 先從單 agent 開始，必要時才拆 multi-agent 或 handoff。\n- 安全與可預測性是架構的一部分，不是最後再加。\n\n# 可轉化成我們的指引\n\n- 建立 use-case selection checklist：高價值、高頻、資料可得、可驗證、可控風險。\n- 在 agent spec 中強制寫入 guardrails 與 human review。\n- 針對每個 agent 定義 handoff：何時轉人、何時轉另一個 agent。\n\n# 風險與限制\n\n- 指南偏通用，不會替特定產業定義細節。\n- 若只照框架設計，沒有真實 eval，仍可能停留在 demo。\n\n# 引用\n\n- BibTeX key: `openai_practical_guide_agents_2025`"
+  },
+  {
+    "id": "google-agent-development-kit",
+    "title": "Google Agent Development Kit",
+    "type": "platform-guide",
+    "source": "Google",
+    "sourceUrl": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/adk",
+    "published": null,
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "agent-framework",
+      "multi-agent",
+      "enterprise",
+      "deployment"
+    ],
+    "relativePath": "sources/platforms/google-adk.md",
+    "summary": "Google ADK 是以 enterprise agent development 為定位的開源框架，強調從 agents、tools 擴展到 multi-agent systems，並支援 debug 與 deployment。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nGoogle ADK 是以 enterprise agent development 為定位的開源框架，強調從 agents、tools 擴展到 multi-agent systems，並支援 debug 與 deployment。\n\n# 核心主張\n\n- Agent 開發應像軟體工程一樣有結構、debug、部署流程。\n- 從簡單 agent 開始，再成長為更複雜的 multi-agent。\n- 框架層提供工具整合與部署能力，但仍需要明確任務設計。\n\n# 可轉化成我們的指引\n\n- 將 agent lifecycle 納入開發流程：local dev、debug、eval、deploy、monitor。\n- 對 enterprise 場景，工具權限、部署環境、觀測性要早於 demo 設計。\n\n# 風險與限制\n\n- 平台導向較強；若未使用 Google 生態，仍可只借鑑 lifecycle 與架構概念。\n\n# 引用\n\n- BibTeX key: `google_adk_docs`"
+  },
+  {
+    "id": "langgraph-workflows-agents",
+    "title": "LangGraph Workflows and Agents",
+    "type": "platform-guide",
+    "source": "LangChain",
+    "sourceUrl": "https://docs.langchain.com/oss/python/langgraph/workflows-agents",
+    "published": null,
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "workflow",
+      "agent",
+      "durable-execution",
+      "human-in-the-loop"
+    ],
+    "relativePath": "sources/platforms/langgraph-workflows-agents.md",
+    "summary": "LangGraph 文件用工程框架角度整理 workflow 與 agent pattern，並強調 durable execution、streaming、debugging、deployment、human-in-the-loop 與 persistence。它很適合作為 production orchestration 的對照資料。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nLangGraph 文件用工程框架角度整理 workflow 與 agent pattern，並強調 durable execution、streaming、debugging、deployment、human-in-the-loop 與 persistence。它很適合作為 production orchestration 的對照資料。\n\n# 核心主張\n\n- Workflow 有預定路徑；agent 動態決定流程與工具使用。\n- 長任務 agent 需要 persistence 與 durable execution。\n- Human-in-the-loop 是高風險工具調用與長流程的重要設計。\n\n# 可轉化成我們的指引\n\n- 內部 pattern 應與 graph / state machine 對齊，方便未來落地到 LangGraph 或類似 runtime。\n- 對需要暫停、審核、恢復的任務，不能只靠無狀態 request/response。\n\n# 風險與限制\n\n- LangGraph 是具體框架，知識庫應抽象出 pattern，不鎖死技術選型。\n\n# 引用\n\n- BibTeX key: `langgraph_workflows_agents_docs`"
+  },
+  {
+    "id": "microsoft-agent-framework",
+    "title": "Microsoft Agent Framework",
+    "type": "platform-guide",
+    "source": "Microsoft",
+    "sourceUrl": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+    "published": null,
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "agent-framework",
+      "multi-agent",
+      "enterprise",
+      "state-management"
+    ],
+    "relativePath": "sources/platforms/microsoft-agent-framework.md",
+    "summary": "Microsoft Agent Framework 延續 Semantic Kernel 與 AutoGen 的概念，提供 single-agent、multi-agent、session state、telemetry、filters 等 enterprise features。它的價值在於提醒我們：agent framework 不只要能跑 prompt，也要能接入企業軟體工程基礎設施。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nMicrosoft Agent Framework 延續 Semantic Kernel 與 AutoGen 的概念，提供 single-agent、multi-agent、session state、telemetry、filters 等 enterprise features。它的價值在於提醒我們：agent framework 不只要能跑 prompt，也要能接入企業軟體工程基礎設施。\n\n# 核心主張\n\n- Agent 框架需要支援多 agent orchestration 與 session-based state。\n- Enterprise 場景需要 type safety、filters、telemetry 與模型/embedding 支援。\n- 若一般 function 能解決，不一定要使用 AI agent。\n\n# 可轉化成我們的指引\n\n- 對企業垂直 agent，必須規劃 state、telemetry、filter 與權限。\n- 內部指南要保留「不要用 agent」的判斷分支。\n\n# 風險與限制\n\n- 框架仍在快速演進，具體 API 不宜作為長期知識庫核心。\n\n# 引用\n\n- BibTeX key: `microsoft_agent_framework_docs`"
+  },
+  {
+    "id": "openai-agents-sdk",
+    "title": "OpenAI Agents SDK",
+    "type": "platform-guide",
+    "source": "OpenAI",
+    "sourceUrl": "https://developers.openai.com/api/docs/guides/agents",
+    "published": null,
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "agents-sdk",
+      "handoffs",
+      "guardrails",
+      "observability"
+    ],
+    "relativePath": "sources/platforms/openai-agents-sdk.md",
+    "summary": "OpenAI Agents SDK 文件把 production agent 拆成 agent definitions、tools、handoffs、guardrails、state、integrations 與 observability。這提供了另一套工程 vocabulary，可用來對照 Anthropic 的 skills / tools / context engineering。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nOpenAI Agents SDK 文件把 production agent 拆成 agent definitions、tools、handoffs、guardrails、state、integrations 與 observability。這提供了另一套工程 vocabulary，可用來對照 Anthropic 的 skills / tools / context engineering。\n\n# 核心主張\n\n- Agent 是模型、instructions、tools 與 runtime behavior 的組合。\n- 複雜工作流需要 handoff、guardrails 與 human review。\n- Tracing 與 observability 是 debug agent 的基本能力。\n\n# 可轉化成我們的指引\n\n- 內部 agent spec 應有 `handoff`、`guardrails`、`state`、`observability` 欄位。\n- 高風險工具調用前後都應可加 guardrail。\n- Agent 執行結果要可追蹤，不只保存最後回答。\n\n# 風險與限制\n\n- SDK 具體 API 會變動；本知識庫只萃取穩定設計原則。\n\n# 引用\n\n- BibTeX key: `openai_agents_sdk_docs`"
+  },
+  {
+    "id": "paper-autogen",
+    "title": "AutoGen",
+    "type": "paper",
+    "source": "Wu et al.",
+    "sourceUrl": "https://arxiv.org/abs/2308.08155",
+    "published": "2023-08-16",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "multi-agent",
+      "conversation-programming",
+      "human-in-the-loop",
+      "tool-use"
+    ],
+    "relativePath": "sources/papers/autogen.md",
+    "summary": "AutoGen 是早期具代表性的 multi-agent conversation framework 論文，展示如何用多個可對話 agent、工具與人類輸入組合出不同應用。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nAutoGen 是早期具代表性的 multi-agent conversation framework 論文，展示如何用多個可對話 agent、工具與人類輸入組合出不同應用。\n\n# 核心主張\n\n- 多 agent 可以透過 conversation pattern 合作解題。\n- Agent 可混合使用 LLM、人類輸入與工具。\n- Conversation pattern 可用自然語言與程式碼定義。\n\n# 可轉化成我們的指引\n\n- Multi-agent 不一定代表完全自治；可設計人類在迴圈中。\n- Agent role 要有明確責任與交互規則。\n- 對話式 orchestrator 需要防止無限討論，必須有停止條件。\n\n# 風險與限制\n\n- 多 agent conversation 容易產生成本與不穩定性。\n- 對 production 系統，還需補 state、security、observability。\n\n# 引用\n\n- BibTeX key: `wu_autogen_2023`"
+  },
+  {
+    "id": "paper-generative-agents",
+    "title": "Generative Agents",
+    "type": "paper",
+    "source": "Park et al.",
+    "sourceUrl": "https://arxiv.org/abs/2304.03442",
+    "published": "2023-04-07",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "memory",
+      "planning",
+      "reflection",
+      "simulation"
+    ],
+    "relativePath": "sources/papers/generative-agents.md",
+    "summary": "Generative Agents 提出 observation、memory、reflection、planning 的 agent 架構，用於模擬可信的人類行為。雖然不是直接面向企業工具 agent，但它對 memory 與 planning 的分層很有參考價值。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nGenerative Agents 提出 observation、memory、reflection、planning 的 agent 架構，用於模擬可信的人類行為。雖然不是直接面向企業工具 agent，但它對 memory 與 planning 的分層很有參考價值。\n\n# 核心主張\n\n- Agent 需要記錄觀察、檢索相關記憶、反思並規劃行動。\n- 高層反思可從多個低層觀察中萃取。\n- 記憶檢索應考慮相關性、重要性與時間新近性。\n\n# 可轉化成我們的指引\n\n- 長期 agent 記憶應包含事件、反思、計畫三種層次。\n- 垂直 agent 的 memory 不應只是聊天紀錄，還要能萃取可用規則。\n- 記憶檢索要加入時間與重要性，不只做語意相似。\n\n# 風險與限制\n\n- 模擬型 agent 與任務型 agent 的目標不同，不能直接照搬。\n- 長期記憶可能累積錯誤，需要審核。\n\n# 引用\n\n- BibTeX key: `park_generative_agents_2023`"
+  },
+  {
+    "id": "paper-memgpt",
+    "title": "MemGPT",
+    "type": "paper",
+    "source": "Packer et al.",
+    "sourceUrl": "https://arxiv.org/abs/2310.08560",
+    "published": "2023-10-12",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "memory",
+      "context-management",
+      "operating-system-analogy"
+    ],
+    "relativePath": "sources/papers/memgpt.md",
+    "summary": "MemGPT 將 LLM context 管理類比為作業系統的記憶體階層，提出 virtual context management。它對長期 memory、文件分析與多 session agent 很有啟發。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nMemGPT 將 LLM context 管理類比為作業系統的記憶體階層，提出 virtual context management。它對長期 memory、文件分析與多 session agent 很有啟發。\n\n# 核心主張\n\n- 有限 context window 需要主動管理，而不是被動截斷。\n- 不同記憶層可承擔不同角色：短期 context、長期記憶、外部儲存。\n- Agent 可以被教導何時把資訊移入或移出 context。\n\n# 可轉化成我們的指引\n\n- 垂直 agent memory 應分成 working memory、episodic memory、semantic memory。\n- 重要資訊要有升級規則：何時從 session note 進入長期知識庫。\n- Retrieval 與 compaction 都要可追溯來源。\n\n# 風險與限制\n\n- 自動記憶管理可能保存錯誤或敏感資訊。\n- 需要權限、刪除、過期與審核機制。\n\n# 引用\n\n- BibTeX key: `packer_memgpt_2023`"
+  },
+  {
+    "id": "paper-react",
+    "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+    "type": "paper",
+    "source": "Yao et al.",
+    "sourceUrl": "https://arxiv.org/abs/2210.03629",
+    "published": "2022-10-06",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "reasoning",
+      "acting",
+      "tool-use",
+      "agent-loop"
+    ],
+    "relativePath": "sources/papers/react.md",
+    "summary": "ReAct 是工具型 agent 的基礎論文之一，將 reasoning traces 與 task-specific actions 交錯產生，使模型能邊思考邊與外部環境互動。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nReAct 是工具型 agent 的基礎論文之一，將 reasoning traces 與 task-specific actions 交錯產生，使模型能邊思考邊與外部環境互動。\n\n# 核心主張\n\n- 只推理不行動，容易受限於內部知識；只行動不推理，容易缺乏計畫。\n- Reasoning 可以追蹤目標、調整計畫與處理例外。\n- Acting 讓模型取得外部資訊與改變環境。\n\n# 可轉化成我們的指引\n\n- Agent loop 應設計為 observe / reason / act / observe，而不是單次回答。\n- 工具結果要回到模型可理解的觀察中，支援下一步決策。\n- Eval 可檢查 agent 是否在關鍵步驟使用外部資訊修正假設。\n\n# 風險與限制\n\n- ReAct prompting 本身不是完整 production framework。\n- 在高風險場景中，reasoning traces 不等於可靠審計，需要工具紀錄與驗證。\n\n# 引用\n\n- BibTeX key: `yao_react_2022`"
+  },
+  {
+    "id": "paper-reflexion",
+    "title": "Reflexion",
+    "type": "paper",
+    "source": "Shinn et al.",
+    "sourceUrl": "https://arxiv.org/abs/2303.11366",
+    "published": "2023-03-20",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "reflection",
+      "memory",
+      "self-improvement",
+      "feedback"
+    ],
+    "relativePath": "sources/papers/reflexion.md",
+    "summary": "Reflexion 提出不更新模型權重，而是透過語言回饋與 episodic memory 改善 agent 後續決策。這對垂直 agent 的錯誤復盤、session memory 與 eval feedback loop 很有用。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nReflexion 提出不更新模型權重，而是透過語言回饋與 episodic memory 改善 agent 後續決策。這對垂直 agent 的錯誤復盤、session memory 與 eval feedback loop 很有用。\n\n# 核心主張\n\n- Agent 可從外部或內部 feedback 產生反思文字。\n- 反思記憶可改善後續 trial 的決策。\n- 語言回饋比傳統 RL 更容易接入應用層。\n\n# 可轉化成我們的指引\n\n- 每次 agent 失敗後產生 structured postmortem：失敗原因、修正策略、下次注意事項。\n- 只有經審核的反思才能進入長期記憶，避免把錯誤學成規則。\n- Eval pipeline 可自動把失敗案例轉成 skill 或 prompt 改進候選。\n\n# 風險與限制\n\n- Reflection 可能合理化錯誤，不能取代外部驗證。\n- 長期記憶需要去重、時間戳與失效機制。\n\n# 引用\n\n- BibTeX key: `shinn_reflexion_2023`"
+  },
+  {
+    "id": "paper-toolformer",
+    "title": "Toolformer",
+    "type": "paper",
+    "source": "Schick et al.",
+    "sourceUrl": "https://arxiv.org/abs/2302.04761",
+    "published": "2023-02-09",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "tool-use",
+      "self-supervision",
+      "api-calling"
+    ],
+    "relativePath": "sources/papers/toolformer.md",
+    "summary": "Toolformer 探索模型如何學會何時呼叫工具、呼叫哪個工具、用什麼參數，以及如何把工具結果納入後續預測。它對工具選擇與工具使用資料集設計有啟發。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nToolformer 探索模型如何學會何時呼叫工具、呼叫哪個工具、用什麼參數，以及如何把工具結果納入後續預測。它對工具選擇與工具使用資料集設計有啟發。\n\n# 核心主張\n\n- 外部工具可補足模型在計算、查詢、日期、翻譯等任務上的弱點。\n- 工具使用能力可以透過少量示範與自監督資料建構。\n- 模型需要學會「不呼叫工具」與「何時呼叫工具」。\n\n# 可轉化成我們的指引\n\n- Tool eval 應測 false positive 與 false negative：不該呼叫時是否亂呼叫，該呼叫時是否漏掉。\n- 為重要工具保留 few-shot examples 與失敗案例。\n- 對工具選擇建立訓練/評估資料，而不是只靠工具描述。\n\n# 風險與限制\n\n- 論文重點在模型訓練與資料生成，不直接提供應用層架構。\n\n# 引用\n\n- BibTeX key: `schick_toolformer_2023`"
+  },
+  {
+    "id": "paper-tree-of-thoughts",
+    "title": "Tree of Thoughts",
+    "type": "paper",
+    "source": "Yao et al.",
+    "sourceUrl": "https://arxiv.org/abs/2305.10601",
+    "published": "2023-05-17",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "planning",
+      "search",
+      "reasoning",
+      "self-evaluation"
+    ],
+    "relativePath": "sources/papers/tree-of-thoughts.md",
+    "summary": "Tree of Thoughts 將推理視為搜尋多個中間 thought 的過程，允許探索、評估與回溯。它對複雜規劃任務與多候選解生成有啟發。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nTree of Thoughts 將推理視為搜尋多個中間 thought 的過程，允許探索、評估與回溯。它對複雜規劃任務與多候選解生成有啟發。\n\n# 核心主張\n\n- 單一路徑 chain-of-thought 對需要探索與回溯的任務不足。\n- 多候選 thought 可被評估、選擇與擴展。\n- 推理可與搜尋策略結合。\n\n# 可轉化成我們的指引\n\n- 對策略、規劃、創意、疑難排解任務，先生成多個候選方案再評估。\n- Evaluator-optimizer 可視為 ToT 的工程簡化版本。\n- 設計 max branches 與 max depth，控制成本。\n\n# 風險與限制\n\n- ToT 成本較高，不適合簡單任務。\n- 評估器品質決定搜尋品質。\n\n# 引用\n\n- BibTeX key: `yao_tree_of_thoughts_2023`"
+  },
+  {
+    "id": "paper-voyager",
+    "title": "Voyager",
+    "type": "paper",
+    "source": "Wang et al.",
+    "sourceUrl": "https://arxiv.org/abs/2305.16291",
+    "published": "2023-05-25",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "skill-library",
+      "lifelong-learning",
+      "code-generation",
+      "self-verification"
+    ],
+    "relativePath": "sources/papers/voyager.md",
+    "summary": "Voyager 是以 Minecraft 為環境的 open-ended embodied agent，核心組件包含 automatic curriculum、skill library 與 execution feedback。它對「可累積 skill library」非常重要。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nVoyager 是以 Minecraft 為環境的 open-ended embodied agent，核心組件包含 automatic curriculum、skill library 與 execution feedback。它對「可累積 skill library」非常重要。\n\n# 核心主張\n\n- Agent 可把成功行為保存為可重用程式技能。\n- 自動 curriculum 可推動 agent 探索新任務。\n- Execution errors 與 self-verification 可用來改進技能。\n\n# 可轉化成我們的指引\n\n- 內部 skill library 應區分候選、已驗證、已棄用 skill。\n- 成功任務可被萃取成 skill，但必須經 eval 與審核。\n- Skill 應可組合，讓 agent 透過既有能力解決新任務。\n\n# 風險與限制\n\n- Minecraft 環境與企業任務差距大；重點在 skill library 思想，不是具體方法。\n- 自動新增 skill 需要安全審核，避免把錯誤流程產品化。\n\n# 引用\n\n- BibTeX key: `wang_voyager_2023`"
+  },
+  {
+    "id": "benchmark-agentbench",
+    "title": "AgentBench",
+    "type": "benchmark",
+    "source": "Liu et al.",
+    "sourceUrl": "https://arxiv.org/abs/2308.03688",
+    "published": "2023-08-07",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "benchmark",
+      "agent-evaluation",
+      "multi-environment"
+    ],
+    "relativePath": "sources/benchmarks/agentbench.md",
+    "summary": "AgentBench 是早期系統化評估 LLM-as-Agent 的 benchmark，涵蓋多個互動環境，目標是測 reasoning、decision-making、instruction following 與長程任務能力。",
+    "headings": [
+      "摘要",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nAgentBench 是早期系統化評估 LLM-as-Agent 的 benchmark，涵蓋多個互動環境，目標是測 reasoning、decision-making、instruction following 與長程任務能力。\n\n# 可轉化成我們的指引\n\n- Eval 不應只測單一任務型態；垂直 agent 至少要包含多種環境或任務難度。\n- 錯誤分析要分類：長期推理錯、決策錯、工具使用錯、指令遵守錯。\n- 內部 eval 報告應保留 failure taxonomy。\n\n# 風險與限制\n\n- 通用 benchmark 與特定企業任務仍有差距；內部 eval 要用真實任務補足。\n\n# 引用\n\n- BibTeX key: `liu_agentbench_2023`"
+  },
+  {
+    "id": "benchmark-browsecomp",
+    "title": "BrowseComp",
+    "type": "benchmark",
+    "source": "Wei et al.",
+    "sourceUrl": "https://arxiv.org/abs/2504.12516",
+    "published": "2025-04-16",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "benchmark",
+      "browsing-agent",
+      "hard-to-find-information",
+      "web-research"
+    ],
+    "relativePath": "sources/benchmarks/browsecomp.md",
+    "summary": "BrowseComp 測 agent 是否能透過持續瀏覽找到難以搜尋、資訊糾纏的答案。它適合支撐 research agent、OSINT agent、market intelligence agent 的 eval 思路。",
+    "headings": [
+      "摘要",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nBrowseComp 測 agent 是否能透過持續瀏覽找到難以搜尋、資訊糾纏的答案。它適合支撐 research agent、OSINT agent、market intelligence agent 的 eval 思路。\n\n# 可轉化成我們的指引\n\n- 瀏覽型 agent eval 要測 persistence 與 creative search，不只是第一頁搜尋結果。\n- 答案應短而可驗證，方便自動評分。\n- 記錄搜尋路徑，分析 agent 是否過早停止或被低品質來源帶偏。\n\n# 風險與限制\n\n- BrowseComp 偏 fact-finding，不覆蓋長篇報告與歧義需求。\n\n# 引用\n\n- BibTeX key: `wei_browsecomp_2025`"
+  },
+  {
+    "id": "benchmark-gaia",
+    "title": "GAIA",
+    "type": "benchmark",
+    "source": "Mialon et al.",
+    "sourceUrl": "https://arxiv.org/abs/2311.12983",
+    "published": "2023-11-21",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "benchmark",
+      "general-assistant",
+      "web-browsing",
+      "multimodal",
+      "tool-use"
+    ],
+    "relativePath": "sources/benchmarks/gaia.md",
+    "summary": "GAIA 測試一般 AI assistant 在推理、多模態、瀏覽與工具使用上的能力。它的價值在於題目對人類不一定難，但對 agent 需要多能力整合。",
+    "headings": [
+      "摘要",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nGAIA 測試一般 AI assistant 在推理、多模態、瀏覽與工具使用上的能力。它的價值在於題目對人類不一定難，但對 agent 需要多能力整合。\n\n# 可轉化成我們的指引\n\n- 垂直 agent eval 應包含「人類覺得簡單但 agent 容易失敗」的案例。\n- 答案最好可短句驗證，降低評分模糊度。\n- 一般助理能力可作為垂直 agent 的基線測試。\n\n# 風險與限制\n\n- GAIA 是通用 benchmark，不代表特定產業流程。\n\n# 引用\n\n- BibTeX key: `mialon_gaia_2023`"
+  },
+  {
+    "id": "benchmark-osworld",
+    "title": "OSWorld",
+    "type": "benchmark",
+    "source": "Xie et al.",
+    "sourceUrl": "https://arxiv.org/abs/2404.07972",
+    "published": "2024-04-11",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "benchmark",
+      "computer-use",
+      "multimodal-agent",
+      "execution-eval"
+    ],
+    "relativePath": "sources/benchmarks/osworld.md",
+    "summary": "OSWorld 評估 multimodal agents 在真實作業系統環境中完成開放式電腦任務的能力。它對任何 computer-use agent、RPA-like agent、桌面操作 agent 都很重要。",
+    "headings": [
+      "摘要",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nOSWorld 評估 multimodal agents 在真實作業系統環境中完成開放式電腦任務的能力。它對任何 computer-use agent、RPA-like agent、桌面操作 agent 都很重要。\n\n# 可轉化成我們的指引\n\n- Computer-use eval 要有初始環境設定與 execution-based evaluator。\n- 需要記錄 GUI 操作、檔案狀態、應用狀態與最終驗證。\n- 工具權限與 sandbox 非常重要，因為 agent 會操作真實環境。\n\n# 風險與限制\n\n- 建立與維護真實 OS eval 成本高。\n- GUI grounding 與操作知識可能成為瓶頸。\n\n# 引用\n\n- BibTeX key: `xie_osworld_2024`"
+  },
+  {
+    "id": "benchmark-swe-bench",
+    "title": "SWE-bench",
+    "type": "benchmark",
+    "source": "Jimenez et al.",
+    "sourceUrl": "https://arxiv.org/abs/2310.06770",
+    "published": "2023-10-10",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "benchmark",
+      "coding-agent",
+      "github-issues",
+      "execution-eval"
+    ],
+    "relativePath": "sources/benchmarks/swe-bench.md",
+    "summary": "SWE-bench 用真實 GitHub issues 與 pull requests 測 coding agent 是否能修改程式碼並通過測試。它是設計 coding / software maintenance agent eval 的重要參考。",
+    "headings": [
+      "摘要",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nSWE-bench 用真實 GitHub issues 與 pull requests 測 coding agent 是否能修改程式碼並通過測試。它是設計 coding / software maintenance agent eval 的重要參考。\n\n# 可轉化成我們的指引\n\n- Coding agent 的完成條件應是測試、lint、build 或可執行驗證通過。\n- Eval case 要保留 issue 描述、repo 狀態、預期測試與 patch。\n- 真實任務常需要跨檔案理解，不能只測 isolated function generation。\n\n# 風險與限制\n\n- Benchmark 可能受資料污染影響；內部專案 eval 更能代表實際能力。\n\n# 引用\n\n- BibTeX key: `jimenez_swebench_2023`"
+  },
+  {
+    "id": "benchmark-tau-bench",
+    "title": "Tau-bench",
+    "type": "benchmark",
+    "source": "Sierra Research et al.",
+    "sourceUrl": "https://arxiv.org/abs/2406.12045",
+    "published": "2024-06-17",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "benchmark",
+      "customer-service-agent",
+      "tool-agent-user",
+      "policy-following"
+    ],
+    "relativePath": "sources/benchmarks/tau-bench.md",
+    "summary": "Tau-bench 評估工具型客服 agent 在真實領域規則、API 工具與模擬使用者互動中的表現。它很適合借鑑到客服、營運、訂單、退款、旅遊等 policy-heavy 垂直 agent。",
+    "headings": [
+      "摘要",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nTau-bench 評估工具型客服 agent 在真實領域規則、API 工具與模擬使用者互動中的表現。它很適合借鑑到客服、營運、訂單、退款、旅遊等 policy-heavy 垂直 agent。\n\n# 可轉化成我們的指引\n\n- Policy-heavy agent eval 要測多輪對話、工具使用與政策遵守。\n- 模擬使用者可用於壓測 agent 的澄清、拒絕、補問與執行能力。\n- 每個工具回傳要讓 agent 明確知道 action 是否成功。\n\n# 風險與限制\n\n- 模擬使用者品質會影響 eval 結果。\n- 對高風險客服場景，仍需真人抽樣審核。\n\n# 引用\n\n- BibTeX key: `tau_bench_2024`"
+  },
+  {
+    "id": "benchmark-the-agent-company",
+    "title": "TheAgentCompany",
+    "type": "benchmark",
+    "source": "TheAgentCompany authors",
+    "sourceUrl": "https://arxiv.org/abs/2412.14161",
+    "published": "2024-12-18",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "benchmark",
+      "workplace-agent",
+      "simulated-company",
+      "consequential-tasks"
+    ],
+    "relativePath": "sources/benchmarks/the-agent-company.md",
+    "summary": "TheAgentCompany 模擬公司環境，讓 agent 透過瀏覽、寫程式、執行程式、與同事溝通等方式完成工作任務。它對設計企業垂直 agent 的任務集很有參考價值。",
+    "headings": [
+      "摘要",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nTheAgentCompany 模擬公司環境，讓 agent 透過瀏覽、寫程式、執行程式、與同事溝通等方式完成工作任務。它對設計企業垂直 agent 的任務集很有參考價值。\n\n# 可轉化成我們的指引\n\n- 企業 agent eval 應包含跨工具、跨角色、跨文件的任務。\n- 任務要有業務意義，而不是只測 isolated capability。\n- 可以建立「模擬公司」或「模擬部門」作為內部 eval sandbox。\n\n# 風險與限制\n\n- 模擬公司仍不等於真實組織；真實部署需要更多安全、權限與人類流程。\n\n# 引用\n\n- BibTeX key: `the_agent_company_2024`"
+  },
+  {
+    "id": "benchmark-webarena",
+    "title": "WebArena",
+    "type": "benchmark",
+    "source": "Zhou et al.",
+    "sourceUrl": "https://arxiv.org/abs/2307.13854",
+    "published": "2023-07-25",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "benchmark",
+      "web-agent",
+      "autonomous-browsing",
+      "functional-correctness"
+    ],
+    "relativePath": "sources/benchmarks/webarena.md",
+    "summary": "WebArena 提供可重現的真實風格網站環境，測試 web agent 是否能完成長鏈網頁任務。它提醒我們：真實 web task 的困難常在操作、狀態、資料查找與終局驗證，而不是單純回答問題。",
+    "headings": [
+      "摘要",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nWebArena 提供可重現的真實風格網站環境，測試 web agent 是否能完成長鏈網頁任務。它提醒我們：真實 web task 的困難常在操作、狀態、資料查找與終局驗證，而不是單純回答問題。\n\n# 可轉化成我們的指引\n\n- Web agent eval 應以 functional correctness 評分，而不是看回答是否看起來合理。\n- 測試環境要可重現，包含初始狀態、帳號、資料與檢查腳本。\n- 內部瀏覽型 agent 應記錄每個操作與最終狀態。\n\n# 風險與限制\n\n- 自建網站環境與真實網路不同；仍需針對實際工具與網站做 smoke tests。\n\n# 引用\n\n- BibTeX key: `zhou_webarena_2023`"
+  },
+  {
+    "id": "agent-skills-standard",
+    "title": "Agent Skills Open Standard",
+    "type": "standard",
+    "source": "Agent Skills",
+    "sourceUrl": "https://agentskills.io/home",
+    "published": "2025-12-18",
+    "retrieved": "2026-06-25",
+    "status": "reviewed",
+    "topics": [
+      "skill-standard",
+      "skill-design",
+      "portability",
+      "progressive-disclosure"
+    ],
+    "relativePath": "sources/platforms/agent-skills-standard.md",
+    "summary": "Agent Skills standard 將 skill 定義為包含 `SKILL.md` 的資料夾，至少包含 `name` 與 `description` metadata，並可附帶 scripts、references、templates、assets。它是設計可攜式 skill 的核心格式。",
+    "headings": [
+      "摘要",
+      "核心主張",
+      "可轉化成我們的指引",
+      "風險與限制",
+      "引用"
+    ],
+    "content": "# 摘要\n\nAgent Skills standard 將 skill 定義為包含 `SKILL.md` 的資料夾，至少包含 `name` 與 `description` metadata，並可附帶 scripts、references、templates、assets。它是設計可攜式 skill 的核心格式。\n\n# 核心主張\n\n- Skill 是輕量、開放、可版本控管的能力封裝格式。\n- Metadata 讓 agent 先發現 skill，完整內容只在需要時載入。\n- Skills 可以攜帶指令、腳本、參考資料與模板。\n\n# 可轉化成我們的指引\n\n- 內部 skill 一律使用 `SKILL.md` + YAML front matter。\n- `description` 必須描述觸發條件，不只描述能力名稱。\n- 大型參考資料放 `references/`，驗證與可重複動作用 `scripts/`。\n\n# 風險與限制\n\n- 不同 agent 平台可能有自己的擴展欄位；核心 skill 應保持可攜式。\n\n# 引用\n\n- BibTeX key: `agent_skills_standard_2025`"
+  }
+]

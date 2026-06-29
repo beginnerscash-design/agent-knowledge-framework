@@ -1,0 +1,70 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: Agent Knowledge Base Source Note
+type: object
+required:
+  - id
+  - title
+  - type
+  - source
+  - url
+  - retrieved
+  - topics
+  - relevance
+  - status
+properties:
+  id:
+    type: string
+    pattern: "^[a-z0-9][a-z0-9-]*$"
+  title:
+    type: string
+  type:
+    type: string
+    enum:
+      - official-guide
+      - platform-guide
+      - paper
+      - benchmark
+      - standard
+      - internal-guide
+  source:
+    type: string
+  url:
+    type: string
+    format: uri
+  published:
+    type:
+      - string
+      - "null"
+    pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+  retrieved:
+    type: string
+    pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+  topics:
+    type: array
+    minItems: 1
+    items:
+      type: string
+  relevance:
+    type: object
+    required:
+      - vertical_agent
+      - skill_design
+      - tool_design
+      - eval_design
+    properties:
+      vertical_agent:
+        enum: [high, medium, low]
+      skill_design:
+        enum: [high, medium, low]
+      tool_design:
+        enum: [high, medium, low]
+      eval_design:
+        enum: [high, medium, low]
+  status:
+    type: string
+    enum:
+      - seeded
+      - reviewed
+      - distilled
+      - deprecated
+additionalProperties: true

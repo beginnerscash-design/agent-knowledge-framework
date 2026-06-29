@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-06-25",
+  "source_of_truth": "Markdown files under sources/",
+  "notes": [
+    {
+      "id": "anthropic-building-effective-agents",
+      "path": "sources/anthropic/building-effective-agents.md",
+      "topics": ["agent-patterns", "workflow", "orchestration"],
+      "recommended_for": ["architecture-decision", "vertical-agent-design"]
+    },
+    {
+      "id": "anthropic-agent-skills",
+      "path": "sources/anthropic/agent-skills.md",
+      "topics": ["skill-design", "progressive-disclosure"],
+      "recommended_for": ["skill-design", "knowledge-packaging"]
+    },
+    {
+      "id": "paper-voyager",
+      "path": "sources/papers/voyager.md",
+      "topics": ["skill-library", "lifelong-learning"],
+      "recommended_for": ["skill-library-design"]
+    },
+    {
+      "id": "benchmark-tau-bench",
+      "path": "sources/benchmarks/tau-bench.md",
+      "topics": ["customer-service-agent", "policy-following"],
+      "recommended_for": ["policy-heavy-agent-eval"]
+    }
+  ]
+}
